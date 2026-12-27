@@ -93,7 +93,10 @@ func build(start string, headers []string, body string) []byte {
 	if body != "" && !typed {
 		headers = append(headers, "Content-Type: application/sdp")
 	}
-	headers = append(headers, "User-Agent: sipcli4hid", "Content-Length: "+strconv.Itoa(len(body)))
+	if *userAgent != "" {
+		headers = append(headers, "User-Agent: "+*userAgent)
+	}
+	headers = append(headers, "Content-Length: "+strconv.Itoa(len(body)))
 	return []byte(start + "\r\n" + strings.Join(headers, "\r\n") + "\r\n\r\n" + body)
 }
 

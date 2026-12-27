@@ -61,12 +61,12 @@ func gtSend(op uint16, payload ...byte) {
 		return
 	}
 	if *gtLog {
-		log.Printf("skype2in1: TX %04X % x", op, payload)
+		log.Printf("phone2in1: TX %04X % x", op, payload)
 	}
 	select {
 	case gtOut <- gtReports(op, payload):
 	default:
-		log.Print("skype2in1: output queue is full")
+		log.Print("phone2in1: output queue is full")
 	}
 }
 
@@ -170,7 +170,7 @@ func gtHandle(e gtEvent) {
 	default:
 		if m := gt.rx.add(e.report); m != nil {
 			if *gtLog {
-				log.Printf("skype2in1: RX % x", m)
+				log.Printf("phone2in1: RX % x", m)
 			}
 			gtSync() // act on the up-to-date call state
 			gtMessage(uint16(m[0])|uint16(m[1])<<8, m[4:])
@@ -216,14 +216,14 @@ func gtMessage(op uint16, p []byte) {
 		gt.selected = ""
 		target := gtTarget(number)
 		if gt.state != gtIdle || call != nil {
-			log.Print("skype2in1: dial while a call is active, ignored")
+			log.Print("phone2in1: dial while a call is active, ignored")
 			return
 		}
 		if kind == 0x17 || target == "" { // voicemail is not supported
 			gtEnd(id)
 			return
 		}
-		log.Print("skype2in1: dialling ", number)
+		log.Print("phone2in1: dialling ", number)
 		attempts = 0
 		dial(target)
 		if call == nil {

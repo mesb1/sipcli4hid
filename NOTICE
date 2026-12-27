@@ -27,7 +27,7 @@ Copyright 2009 Tomasz Ostrowski, http://tomeko.net. All rights reserved.
 	ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------
-The -skype2in1 support (gtdevice.go, gtphone.go, gtlists.go) is a Go port of
+The -phone2in1 support (gtdevice.go, gtphone.go, gtlists.go) is a Go port of
 tSIP-plugin-PhoneGiantTelecomV2
 https://github.com/tomek-o/tSIP-plugin-PhoneGiantTelecomV2
 (protocol and behaviour). Its repository has no separate license file.

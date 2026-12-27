@@ -96,31 +96,42 @@ pactl list short sources; pactl list short sinks
 
 > Проверено только тестами с модельным дескриптором. На реальных устройствах не проверялось.
 
-## Трубка «2-in-1» Skype (`-skype2in1`)
+## Трубка «2-in-1» Skype (`-phone2in1`)
 
 DECT-телефоны Giant Telecom (GE 28300 / GE 1878, Thomson «2-in-1 Phone», USB `0fd1:0004`).
 Протокол перенесён из [tSIP-plugin-PhoneGiantTelecomV2](https://github.com/tomek-o/tSIP-plugin-PhoneGiantTelecomV2).
 
 ```bash
-sudo cp linux/70-skype2in1.rules /etc/udev/rules.d/
+sudo cp linux/70-phone2in1.rules /etc/udev/rules.d/
 sudo udevadm control --reload      # затем переподключите устройство
 pactl list short sources; pactl list short sinks
-./sipcli4hid -server 192.168.1.10 -user 1001 -skype2in1 -contacts contacts.txt -mic <source> -speaker <sink>
+./sipcli4hid -server 192.168.1.10 -user 1001 -phone2in1 -contacts contacts.txt -mic <source> -speaker <sink>
 ```
 
 | Ключ | Описание |
 |---|---|
-| `-skype2in1` | включить поддержку трубки |
-| `-skype2in1-device` | `/dev/hidrawN`; по умолчанию поиск по USB ID |
-| `-skype2in1-names` | кодировка имён: `ascii` (транслит), `utf8`, `cp1251` (русское меню трубки) |
+| `-phone2in1` | включить поддержку трубки |
+| `-phone2in1-device` | `/dev/hidrawN`; по умолчанию поиск по USB ID |
+| `-phone2in1-names` | кодировка имён: `ascii` (транслит), `utf8`, `cp1251` (русское меню трубки) |
 | `-contacts` | телефонная книга: строки `номер;имя` |
-| `-skype2in1-debug` | выводить сообщения протокола |
+| `-phone2in1-debug` | выводить сообщения протокола |
 
 Работают набор номера и повтор, ответ, отбой и отклонение, DTMF, имя звонящего, контакты и журнал вызовов.
 Журнал хранится только до выхода из программы, удаление записей игнорируется, голосовой почты и удержания нет.
 DTMF передаётся по RFC 4733 (`telephone-event`), из консоли: `dtmf 123#`.
 
 > Не проверено на реальной трубке.
+
+## TCP и User-Agent
+
+| Ключ | Описание |
+|---|---|
+| `-tcp` | SIP по TCP вместо UDP (звук по-прежнему RTP/UDP) |
+| `-user-agent` | свой заголовок `User-Agent`; `""` — не отправлять |
+
+В режиме `-tcp` программа сама подключается к серверу и входящие принимает по этому же соединению, отдельный порт не слушает.
+Сервер должен его переиспользовать (Asterisk: `transport` с `protocol=tcp`, в endpoint `rewrite_contact=yes`).
+После обрыва регистрация восстанавливается по новому соединению. `-stun` в этом режиме действует только на RTP. TLS не поддерживается.
 
 ## Параметры
 
@@ -354,19 +365,24 @@ Options: `-hid`, `-hid-device /dev/hidrawN|VID:PID`, `-hid-debug`. The hook butt
 the mute button toggles the microphone (also `mute` / `unmute` commands). `-hid` does not select the audio device.
 Tested only with a model descriptor, not with real hardware.
 
-## "2-in-1" Skype handset (`-skype2in1`)
+## "2-in-1" Skype handset (`-phone2in1`)
 
 Giant Telecom DECT phones (GE 28300 / 1878, Thomson "2-in-1 Phone", USB `0fd1:0004`), ported from
 [tSIP-plugin-PhoneGiantTelecomV2](https://github.com/tomek-o/tSIP-plugin-PhoneGiantTelecomV2).
 
 ```bash
-sudo cp linux/70-skype2in1.rules /etc/udev/rules.d/
+sudo cp linux/70-phone2in1.rules /etc/udev/rules.d/
 sudo udevadm control --reload      # then replug the device
-./sipcli4hid -server 192.168.1.10 -user 1001 -skype2in1 -contacts contacts.txt -mic <source> -speaker <sink>
+./sipcli4hid -server 192.168.1.10 -user 1001 -phone2in1 -contacts contacts.txt -mic <source> -speaker <sink>
 ```
 
-Options: `-skype2in1`, `-skype2in1-device`, `-skype2in1-names ascii|utf8|cp1251`, `-contacts` (lines `number;name`),
-`-skype2in1-debug`. The call log is kept until exit. DTMF uses RFC 4733 (console: `dtmf 123#`). Not tested on real hardware.
+Options: `-phone2in1`, `-phone2in1-device`, `-phone2in1-names ascii|utf8|cp1251`, `-contacts` (lines `number;name`),
+`-phone2in1-debug`. The call log is kept until exit. DTMF uses RFC 4733 (console: `dtmf 123#`). Not tested on real hardware.
+
+## TCP and User-Agent
+
+`-tcp` sends SIP over TCP (audio stays RTP/UDP). Incoming requests arrive over the connection the program opens,
+so the server must reuse it. `-user-agent "..."` replaces the `User-Agent` header (`""` omits it). No TLS.
 
 ## Options
 

@@ -72,25 +72,22 @@ var (
 	regNext     time.Time
 )
 
-func send(b []byte) {
-	if _, err := conn.WriteToUDP(b, srvAddr); err != nil {
-		log.Print("send: ", err)
-	}
-}
-
 func me() string { return "sip:" + *user + "@" + *domain }
 
 // request sends a request with retransmissions and handles 401/407.
 func request(method, ruri, from, to, id string, seq *int, routes []string, extra []string, body string, on func(*Msg)) string {
+	if err := connect(); err != nil {
+		log.Print(err)
+	}
 	*seq++
 	branch := "z9hG4bK" + token()
 	h := []string{
-		"Via: SIP/2.0/UDP " + contactAddr + ";rport;branch=" + branch,
+		"Via: " + viaProto() + contactAddr + ";rport;branch=" + branch,
 		"Max-Forwards: 70", "From: " + from, "To: " + to, "Call-ID: " + id,
 		fmt.Sprintf("CSeq: %d %s", *seq, method),
 	}
 	if method != "MESSAGE" {
-		h = append(h, "Contact: <sip:"+*user+"@"+contactAddr+">")
+		h = append(h, contactHeader())
 	}
 	for _, r := range routes {
 		h = append(h, "Route: "+r)
@@ -204,7 +201,7 @@ func makeSDP(a *net.UDPAddr, list []Codec, dtmf int) string {
 		pts += " " + strconv.Itoa(dtmf)
 		maps += fmt.Sprintf("a=rtpmap:%d telephone-event/8000\r\na=fmtp:%d 0-15\r\n", dtmf, dtmf)
 	}
-	return fmt.Sprintf("v=0\r\no=- %d 1 IN IP4 %s\r\ns=sipcli4hid\r\nc=IN IP4 %s\r\nt=0 0\r\nm=audio %d RTP/AVP%s\r\n%sa=ptime:20\r\na=sendrecv\r\n",
+	return fmt.Sprintf("v=0\r\no=- %d 1 IN IP4 %s\r\ns=-\r\nc=IN IP4 %s\r\nt=0 0\r\nm=audio %d RTP/AVP%s\r\n%sa=ptime:20\r\na=sendrecv\r\n",
 		time.Now().Unix(), a.IP, a.IP, a.Port, pts, maps)
 }
 
@@ -318,7 +315,7 @@ func invited(c *Call, r *Msg) {
 		}
 	}
 	seq, _ := r.CSeq()
-	h := []string{"Via: SIP/2.0/UDP " + contactAddr + ";rport;branch=z9hG4bK" + token(), "Max-Forwards: 70",
+	h := []string{"Via: " + viaProto() + contactAddr + ";rport;branch=z9hG4bK" + token(), "Max-Forwards: 70",
 		"From: " + c.local, "To: " + c.remote, "Call-ID: " + c.id, fmt.Sprintf("CSeq: %d ACK", seq)}
 	for _, x := range c.routes {
 		h = append(h, "Route: "+x)
@@ -357,7 +354,7 @@ func reply(req *Msg, code int, reason, tag, body string) []byte {
 	}
 	h = append(h, "From: "+req.Get("from"), "To: "+to, "Call-ID: "+req.Get("call-id"), "CSeq: "+req.Get("cseq"))
 	if req.Method() != "MESSAGE" {
-		h = append(h, "Contact: <sip:"+*user+"@"+contactAddr+">")
+		h = append(h, contactHeader())
 	}
 	h = append(h, "Allow: INVITE, ACK, BYE, CANCEL, OPTIONS, MESSAGE")
 	b := build(fmt.Sprintf("SIP/2.0 %d %s", code, reason), h, body)
@@ -406,7 +403,7 @@ func terminate(why string, by cause) {
 		request("BYE", c.target, c.local, c.remote, c.id, &c.cseq, c.routes, nil, "", func(*Msg) {})
 	case c.out:
 		c.cancelled = true
-		send(build("CANCEL "+c.target+" SIP/2.0", []string{"Via: SIP/2.0/UDP " + contactAddr + ";rport;branch=" + c.branch,
+		send(build("CANCEL "+c.target+" SIP/2.0", []string{"Via: " + viaProto() + contactAddr + ";rport;branch=" + c.branch,
 			"Max-Forwards: 70", "From: " + c.local, "To: " + c.remote, "Call-ID: " + c.id, fmt.Sprintf("CSeq: %d CANCEL", c.cseq)}, ""))
 	default:
 		reply(c.invite, 486, "Busy Here", strings.SplitN(c.local, "tag=", 2)[1], "")
@@ -489,7 +486,7 @@ func timers() {
 			if call != nil && call.branch != "" && strings.HasPrefix(k, call.branch) {
 				endCall("timeout", lost)
 			}
-		} else if now.After(t.next) {
+		} else if !*useTCP && now.After(t.next) { // TCP needs no retransmissions
 			send(t.data)
 			t.wait = min(t.wait*2, 4*time.Second)
 			t.next = now.Add(t.wait)
@@ -509,6 +506,7 @@ func timers() {
 		}
 	}
 	checkConnection(now)
+	keepAlive(now)
 	if *reg && now.After(regNext) {
 		register(*expiresSec)
 	}
@@ -559,11 +557,24 @@ func main() {
 		}
 		enabled = append(enabled, c)
 	}
-	if conn, err = net.ListenUDP("udp4", &net.UDPAddr{IP: bindIP, Port: *port}); err != nil {
+	if strings.ContainsAny(*userAgent, "\r\n") {
+		log.Fatal("invalid -user-agent")
+	}
+	if *useTCP {
+		if err := connect(); err != nil {
+			if !*reconn {
+				log.Fatal(err)
+			}
+			log.Print(err)
+			contactAddr = net.JoinHostPort(localIP().String(), "5060")
+		}
+	} else if conn, err = net.ListenUDP("udp4", &net.UDPAddr{IP: bindIP, Port: *port}); err != nil {
 		log.Fatal(err)
 	}
-	contactAddr = net.JoinHostPort(localIP().String(), strconv.Itoa(conn.LocalAddr().(*net.UDPAddr).Port))
-	if *stunSrv != "" {
+	if !*useTCP {
+		contactAddr = net.JoinHostPort(localIP().String(), strconv.Itoa(conn.LocalAddr().(*net.UDPAddr).Port))
+	}
+	if *stunSrv != "" && !*useTCP {
 		if a, err := stun(conn, *stunSrv); err == nil {
 			contactAddr = a.String()
 			log.Print("STUN: public SIP address ", contactAddr)
@@ -592,22 +603,24 @@ func main() {
 		log.Print("devices created: output SIP_Speaker, microphone SIP_Mic")
 	}
 
-	msgs, lines := make(chan *Msg, 32), make(chan string)
-	go func() {
-		buf := make([]byte, 65535)
-		for {
-			n, from, err := conn.ReadFromUDP(buf)
-			if err != nil {
-				return
+	lines := make(chan string)
+	if !*useTCP {
+		go func() {
+			buf := make([]byte, 65535)
+			for {
+				n, from, err := conn.ReadFromUDP(buf)
+				if err != nil {
+					return
+				}
+				if !from.IP.Equal(srvAddr.IP) { // accept SIP only from our server
+					continue
+				}
+				if m, ok := parse(buf[:n]); ok {
+					sipIn <- m
+				}
 			}
-			if !from.IP.Equal(srvAddr.IP) { // accept SIP only from our server
-				continue
-			}
-			if m, ok := parse(buf[:n]); ok {
-				msgs <- m
-			}
-		}
-	}()
+		}()
+	}
 	go func() {
 		s := bufio.NewScanner(os.Stdin)
 		for s.Scan() {
@@ -634,7 +647,7 @@ func main() {
 		}
 		for end := time.After(time.Second); ; {
 			select {
-			case m := <-msgs:
+			case m := <-sipIn:
 				handle(m)
 			case <-end:
 				return
@@ -653,11 +666,13 @@ func main() {
 		hidSync()
 		gtSync()
 		select {
-		case m := <-msgs:
+		case m := <-sipIn:
 			handle(m)
+		case c := <-tcpLost:
+			dropTCP(c)
 		case e := <-hidEvents: // nil channel without -hid
 			hidHandle(e)
-		case e := <-gtEvents: // nil channel without -skype2in1
+		case e := <-gtEvents: // nil channel without -phone2in1
 			gtHandle(e)
 		case <-tick.C:
 			timers()

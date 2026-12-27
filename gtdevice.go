@@ -1,6 +1,6 @@
 package main
 
-// Giant Telecom USB DECT "Skype" phones (-skype2in1): hidraw access and framing.
+// Giant Telecom USB DECT "Skype" phones (-phone2in1): hidraw access and framing.
 // A message is [opcode LE16][total length LE16][payload], split into 16-byte reports.
 
 import (
@@ -16,11 +16,11 @@ import (
 )
 
 var (
-	gtOn    = flag.Bool("skype2in1", false, `use a Giant Telecom "2-in-1" Skype phone (USB 0fd1:0004)`)
-	gtDev   = flag.String("skype2in1-device", "", "with -skype2in1: /dev/hidrawN (default: find by USB ID)")
-	gtNames = flag.String("skype2in1-names", "ascii", "with -skype2in1: names on the handset: ascii, utf8 or cp1251")
-	gtBook  = flag.String("contacts", "", "with -skype2in1: phonebook file, one number;name per line")
-	gtLog   = flag.Bool("skype2in1-debug", false, "with -skype2in1: log protocol messages")
+	gtOn    = flag.Bool("phone2in1", false, `use a Giant Telecom "2-in-1" Skype phone (USB 0fd1:0004)`)
+	gtDev   = flag.String("phone2in1-device", "", "with -phone2in1: /dev/hidrawN (default: find by USB ID)")
+	gtNames = flag.String("phone2in1-names", "ascii", "with -phone2in1: names on the handset: ascii, utf8 or cp1251")
+	gtBook  = flag.String("contacts", "", "with -phone2in1: phonebook file, one number;name per line")
+	gtLog   = flag.Bool("phone2in1-debug", false, "with -phone2in1: log protocol messages")
 )
 
 const (
@@ -106,7 +106,7 @@ func gtFind(sysfs string) (string, error) {
 
 func gtStart() {
 	if n := strings.ToLower(*gtNames); n != "ascii" && n != "utf8" && n != "cp1251" {
-		log.Fatal("-skype2in1-names must be ascii, utf8 or cp1251")
+		log.Fatal("-phone2in1-names must be ascii, utf8 or cp1251")
 	}
 	if *gtBook != "" {
 		if err := gtLoadContacts(*gtBook); err != nil {
@@ -146,13 +146,13 @@ func gtRun() {
 			f, err = os.OpenFile(path, os.O_RDWR|syscall.O_NONBLOCK, 0)
 		}
 		if err == nil {
-			log.Print("skype2in1: connected ", path)
+			log.Print("phone2in1: connected ", path)
 			lastErr = ""
 			gtSession(f)
-			log.Print("skype2in1: disconnected")
+			log.Print("phone2in1: disconnected")
 		} else if err.Error() != lastErr {
 			lastErr = err.Error()
-			log.Print("skype2in1: ", err, " (will keep trying)")
+			log.Print("phone2in1: ", err, " (will keep trying)")
 		}
 		select {
 		case <-gtStop:
@@ -191,7 +191,7 @@ func gtSession(f *os.File) {
 	write := func(reports [][]byte) bool {
 		for _, r := range reports {
 			if _, err := f.Write(r); err != nil {
-				log.Print("skype2in1: write: ", err)
+				log.Print("phone2in1: write: ", err)
 				return false
 			}
 		}
