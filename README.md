@@ -133,6 +133,11 @@ DTMF передаётся по RFC 4733 (`telephone-event`), из консоли
 Сервер должен его переиспользовать (Asterisk: `transport` с `protocol=tcp`, в endpoint `rewrite_contact=yes`).
 После обрыва регистрация восстанавливается по новому соединению. `-stun` в этом режиме действует только на RTP. TLS не поддерживается.
 
+## Сигналы вызова (`-ringback`)
+
+При исходящем вызове слышно: гудки на `180 Ringing` (425 Гц, 1 с / 4 с), звук от сервера на `183`/`180` с SDP (early media),
+сигнал «занято» на 486/600 и частые гудки при прочих отказах. Звук идёт на `-speaker`. С `-radio` не действует.
+
 ## Параметры
 
 | Ключ | По умолчанию | Описание |
@@ -383,6 +388,10 @@ Options: `-phone2in1`, `-phone2in1-device`, `-phone2in1-names ascii|utf8|cp1251`
 
 `-tcp` sends SIP over TCP (audio stays RTP/UDP). Incoming requests arrive over the connection the program opens,
 so the server must reuse it. `-user-agent "..."` replaces the `User-Agent` header (`""` omits it). No TLS.
+
+## Call progress (`-ringback`)
+
+Outgoing calls: ringback tone on `180`, early media on `183`/`180` with SDP, busy tone on 486/600, fast tone on other failures.
 
 ## Options
 

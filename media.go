@@ -228,17 +228,8 @@ func (m *Media) recv(c Codec) {
 		if err != nil {
 			return
 		}
-		if n < 12 || buf[0]>>6 != 2 || buf[1]&0x7F != c.PT {
-			continue
-		}
-		off, end := 12+int(buf[0]&15)*4, n
-		if buf[0]&0x10 != 0 && off+4 <= n {
-			off += 4 + int(binary.BigEndian.Uint16(buf[off+2:]))*4
-		}
-		if buf[0]&0x20 != 0 {
-			end -= int(buf[n-1])
-		}
-		if off >= end {
+		payload := rtpPayload(buf[:n], c.PT)
+		if payload == nil {
 			continue
 		}
 		seq := binary.BigEndian.Uint16(buf[2:])
@@ -249,12 +240,31 @@ func (m *Media) recv(c Codec) {
 			log.Printf("RTP: receiving stream from %s", from)
 		}
 		m.lastRx = time.Now()
-		m.jitter[seq] = append([]byte{}, buf[off:end]...)
+		m.jitter[seq] = append([]byte{}, payload...)
 		if len(m.jitter) > 12 { // overflow or sequence jump
 			m.jitter, m.play = map[uint16][]byte{seq: m.jitter[seq]}, false
 		}
 		m.mu.Unlock()
 	}
+}
+
+// rtpPayload returns the audio of an RTP packet of this type, else nil.
+func rtpPayload(buf []byte, pt byte) []byte {
+	n := len(buf)
+	if n < 12 || buf[0]>>6 != 2 || buf[1]&0x7F != pt {
+		return nil
+	}
+	off, end := 12+int(buf[0]&15)*4, n
+	if buf[0]&0x10 != 0 && off+4 <= n {
+		off += 4 + int(binary.BigEndian.Uint16(buf[off+2:]))*4
+	}
+	if buf[0]&0x20 != 0 {
+		end -= int(buf[n-1])
+	}
+	if off >= end {
+		return nil
+	}
+	return buf[off:end]
 }
 
 // playout: a simple jitter buffer that starts after 3 packets.

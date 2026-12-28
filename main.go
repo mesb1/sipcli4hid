@@ -244,6 +244,7 @@ func endCall(why string, by cause) {
 	if call.out && (by == lost && (*reconn || *recall) || by == byPeer && *recall) {
 		again = call.dialed
 	}
+	stopProgress()
 	if call.media != nil {
 		call.media.Close()
 	}
@@ -256,6 +257,7 @@ func endCall(why string, by cause) {
 }
 
 func startMedia() {
+	stopProgress()
 	if err := call.media.Start(call.codec, *mic, *speaker, *radio); err != nil {
 		log.Print("audio: ", err)
 		hangup()
@@ -271,6 +273,7 @@ func dial(num string) {
 		return
 	}
 	redialTo = ""
+	stopProgress() // a busy tone may still be playing
 	m, a, err := newMedia()
 	if err != nil {
 		log.Print(err)
@@ -292,6 +295,7 @@ func invited(c *Call, r *Msg) {
 	code := r.Status()
 	if code < 200 {
 		log.Print(r.Start)
+		provisional(c, r)
 		return
 	}
 	if code >= 300 {
@@ -300,7 +304,11 @@ func invited(c *Call, r *Msg) {
 			if code == 408 || code >= 500 && code < 600 {
 				by = lost
 			}
+			cancelled := c.cancelled
 			endCall(r.Start, by)
+			if !cancelled {
+				failed(code)
+			}
 		}
 		return
 	}
