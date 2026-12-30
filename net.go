@@ -12,7 +12,7 @@ import (
 
 // stun sends a Binding Request on the socket that will be used afterwards.
 // Call it before the read loop starts.
-func stun(c *net.UDPConn, server string) (*net.UDPAddr, error) {
+func stun(c udpConn, server string) (*net.UDPAddr, error) {
 	srv, err := net.ResolveUDPAddr("udp4", server)
 	if err != nil {
 		return nil, err

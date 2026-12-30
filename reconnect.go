@@ -92,7 +92,7 @@ func refreshAddr() time.Duration {
 	if !*reconn {
 		return 2 * time.Minute
 	}
-	if ip := localIP(); !*useTCP && *stunSrv == "" && !registered && (!ip.IsLoopback() || srvAddr.IP.IsLoopback()) {
+	if ip := localIP(); !*useTCP && socks.addr == "" && conn != nil && *stunSrv == "" && !registered && (!ip.IsLoopback() || srvAddr.IP.IsLoopback()) {
 		contactAddr = net.JoinHostPort(ip.String(), strconv.Itoa(conn.LocalAddr().(*net.UDPAddr).Port))
 	}
 	return 30 * time.Second // refresh more often to notice a loss sooner

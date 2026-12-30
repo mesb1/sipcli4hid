@@ -83,7 +83,7 @@ var muted atomic.Bool // microphone mute of the current call
 type Media struct {
 	dtmf   chan byte
 	dtmfPT atomic.Int32 // 0 = the peer does not accept DTMF
-	conn   *net.UDPConn
+	conn   udpConn
 	mu     sync.Mutex
 	remote *net.UDPAddr
 	jitter map[uint16][]byte
@@ -125,7 +125,7 @@ func (m *Media) Start(c Codec, mic, speaker, radio string) error {
 			a = append(a, "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5")
 		}
 		cmd := exec.CommandContext(ctx, "ffmpeg", append(a, "-i", radio, "-vn", "-ac", "1", "-ar", rate, "-f", "s16le", "pipe:1")...)
-		cmd.Stderr = os.Stderr
+		cmd.Stderr, cmd.Env = os.Stderr, radioEnv
 		return cmd
 	}
 	switch {

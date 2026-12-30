@@ -138,6 +138,22 @@ DTMF передаётся по RFC 4733 (`telephone-event`), из консоли
 При исходящем вызове слышно: гудки на `180 Ringing` (425 Гц, 1 с / 4 с), звук от сервера на `183`/`180` с SDP (early media),
 сигнал «занято» на 486/600 и частые гудки при прочих отказах. Звук идёт на `-speaker`. С `-radio` не действует.
 
+## Прокси SOCKS5 (`-proxy`)
+
+```bash
+./sipcli4hid ... -proxy 10.0.0.1:1080                    # без авторизации
+PROXY_PASS='secret' ./sipcli4hid ... -proxy user@10.0.0.1:1080
+./sipcli4hid ... -proxy socks5://user:secret@10.0.0.1:1080  # пароль виден в ps
+```
+
+Через прокси идут SIP, RTP, STUN и `-radio`. Прямого соединения в обход прокси нет.
+
+- Для RTP всегда нужен `UDP ASSOCIATE`, даже с `-tcp`. `ssh -D` и Tor его не поддерживают.
+- Адрес в SDP может не совпадать с внешним адресом прокси: укажите `-stun` или включите на сервере symmetric RTP (Asterisk: `rtp_symmetric`, `force_rport`, `rewrite_contact`).
+- `-radio` с прокси: только `http`, `https` и файлы.
+- DNS-имена `-server` и `-stun` разрешаются локально, без прокси.
+- Соединение с самим прокси не шифруется. `-rtp-ports` с прокси не используется.
+
 ## Параметры
 
 | Ключ | По умолчанию | Описание |
@@ -392,6 +408,12 @@ so the server must reuse it. `-user-agent "..."` replaces the `User-Agent` heade
 ## Call progress (`-ringback`)
 
 Outgoing calls: ringback tone on `180`, early media on `183`/`180` with SDP, busy tone on 486/600, fast tone on other failures.
+
+## SOCKS5 proxy (`-proxy`)
+
+`-proxy [socks5://][user[:password]@]host:port` (password also from `PROXY_PASS`) carries SIP, RTP, STUN and `-radio`.
+RTP needs `UDP ASSOCIATE` even with `-tcp`. Use `-stun` or symmetric RTP on the server. DNS names of `-server` and
+`-stun` are resolved locally. With a proxy, `-radio` accepts only http, https and files.
 
 ## Options
 

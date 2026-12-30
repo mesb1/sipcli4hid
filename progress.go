@@ -9,7 +9,6 @@ import (
 	"io"
 	"log"
 	"math"
-	"net"
 	"os/exec"
 	"strconv"
 	"time"
@@ -131,7 +130,7 @@ func play(m *Media, c Codec, rate int, tone *cadence, spk io.Writer, stop chan s
 }
 
 // readEarly decodes incoming RTP until the socket read deadline expires.
-func readEarly(conn *net.UDPConn, c Codec, audio chan<- []byte, done chan<- struct{}) {
+func readEarly(conn udpConn, c Codec, audio chan<- []byte, done chan<- struct{}) {
 	defer close(done)
 	dec := g722.NewDecoder(64000, 0)
 	buf := make([]byte, 2000)

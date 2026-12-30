@@ -58,7 +58,7 @@ type tx struct {
 }
 
 var (
-	conn        *net.UDPConn
+	conn        udpConn // SIP over UDP
 	srvAddr     *net.UDPAddr
 	contactAddr string
 	call        *Call
@@ -164,11 +164,10 @@ func register(expires int) {
 }
 
 func newMedia() (*Media, *net.UDPAddr, error) {
-	c, err := listenRTP(rtpLo, rtpHi)
+	c, a, err := openRTP()
 	if err != nil {
 		return nil, nil, err
 	}
-	a := &net.UDPAddr{IP: localIP(), Port: c.LocalAddr().(*net.UDPAddr).Port}
 	if *stunSrv != "" {
 		if p, err := stun(c, *stunSrv); err == nil {
 			a = p
@@ -177,6 +176,22 @@ func newMedia() (*Media, *net.UDPAddr, error) {
 		}
 	}
 	return &Media{conn: c, done: make(chan struct{}), dtmf: make(chan byte, 32)}, a, nil
+}
+
+// openRTP returns the media socket and the address to put into SDP.
+func openRTP() (udpConn, *net.UDPAddr, error) {
+	if socks.addr != "" { // never falls back to a direct connection
+		s, err := socksAssociate()
+		if err != nil {
+			return nil, nil, err
+		}
+		return s, s.relay, nil
+	}
+	c, err := listenRTP(rtpLo, rtpHi)
+	if err != nil {
+		return nil, nil, err
+	}
+	return c, &net.UDPAddr{IP: localIP(), Port: c.LocalAddr().(*net.UDPAddr).Port}, nil
 }
 
 func localIP() net.IP {
@@ -568,27 +583,18 @@ func main() {
 	if strings.ContainsAny(*userAgent, "\r\n") {
 		log.Fatal("invalid -user-agent")
 	}
-	if *useTCP {
-		if err := connect(); err != nil {
-			if !*reconn {
-				log.Fatal(err)
-			}
-			log.Print(err)
-			contactAddr = net.JoinHostPort(localIP().String(), "5060")
+	if *proxyFlag != "" {
+		if err := parseProxy(*proxyFlag); err != nil {
+			log.Fatal(err)
 		}
-	} else if conn, err = net.ListenUDP("udp4", &net.UDPAddr{IP: bindIP, Port: *port}); err != nil {
-		log.Fatal(err)
+		log.Print("using SOCKS5 proxy ", socks.addr)
 	}
-	if !*useTCP {
-		contactAddr = net.JoinHostPort(localIP().String(), strconv.Itoa(conn.LocalAddr().(*net.UDPAddr).Port))
-	}
-	if *stunSrv != "" && !*useTCP {
-		if a, err := stun(conn, *stunSrv); err == nil {
-			contactAddr = a.String()
-			log.Print("STUN: public SIP address ", contactAddr)
-		} else {
-			log.Print(err)
+	if err := connect(); err != nil {
+		if !*reconn {
+			log.Fatal(err)
 		}
+		log.Print(err)
+		contactAddr = net.JoinHostPort(localIP().String(), "5060")
 	}
 	if *radio != "" {
 		if *virtual {
@@ -596,6 +602,14 @@ func main() {
 		}
 		if _, err := exec.LookPath("ffmpeg"); err != nil {
 			log.Fatal("install ffmpeg to use -radio")
+		}
+	}
+	if *radio != "" && socks.addr != "" {
+		if scheme, _, ok := strings.Cut(*radio, "://"); ok && scheme != "http" && scheme != "https" && scheme != "file" {
+			log.Fatal("with -proxy, -radio must be an http or https URL or a file")
+		}
+		if err := startRadioProxy(); err != nil {
+			log.Fatal(err)
 		}
 	}
 	if *radioReconn && *radio == "" {
@@ -612,23 +626,6 @@ func main() {
 	}
 
 	lines := make(chan string)
-	if !*useTCP {
-		go func() {
-			buf := make([]byte, 65535)
-			for {
-				n, from, err := conn.ReadFromUDP(buf)
-				if err != nil {
-					return
-				}
-				if !from.IP.Equal(srvAddr.IP) { // accept SIP only from our server
-					continue
-				}
-				if m, ok := parse(buf[:n]); ok {
-					sipIn <- m
-				}
-			}
-		}()
-	}
 	go func() {
 		s := bufio.NewScanner(os.Stdin)
 		for s.Scan() {
@@ -678,6 +675,8 @@ func main() {
 			handle(m)
 		case c := <-tcpLost:
 			dropTCP(c)
+		case c := <-udpLost:
+			dropUDP(c)
 		case e := <-hidEvents: // nil channel without -hid
 			hidHandle(e)
 		case e := <-gtEvents: // nil channel without -phone2in1
