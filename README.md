@@ -154,6 +154,13 @@ PROXY_PASS='secret' ./sipcli4hid ... -proxy user@10.0.0.1:1080
 - DNS-имена `-server` и `-stun` разрешаются локально, без прокси.
 - Соединение с самим прокси не шифруется. `-rtp-ports` с прокси не используется.
 
+## Длительность звонка и журнал
+
+| Ключ | Описание |
+|---|---|
+| `-max-duration` | завершить разговор через это время после ответа: `90` (секунды), `10s`, `20m`, `30h`, `1h30m`; по умолчанию без ограничения |
+| `-log-file` | дописывать сообщения программы в файл (и по-прежнему выводить на экран) |
+
 ## Параметры
 
 | Ключ | По умолчанию | Описание |
@@ -414,6 +421,11 @@ Outgoing calls: ringback tone on `180`, early media on `183`/`180` with SDP, bus
 `-proxy [socks5://][user[:password]@]host:port` (password also from `PROXY_PASS`) carries SIP, RTP, STUN and `-radio`.
 RTP needs `UDP ASSOCIATE` even with `-tcp`. Use `-stun` or symmetric RTP on the server. DNS names of `-server` and
 `-stun` are resolved locally. With a proxy, `-radio` accepts only http, https and files.
+
+## Call limit and log file
+
+`-max-duration 90|10s|20m|30h|1h30m` hangs up that long after answer (bare number = seconds).
+`-log-file path` also appends program messages to a file. Messages now carry date and time.
 
 ## Options
 

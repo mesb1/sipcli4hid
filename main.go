@@ -35,7 +35,8 @@ var (
 )
 
 type Call struct {
-	id, local, remote, target string // Call-ID, local and remote From/To, Contact
+	upAt                      time.Time // when the call was established
+	id, local, remote, target string    // Call-ID, local and remote From/To, Contact
 	routes                    []string
 	cseq                      int
 	out, up                   bool
@@ -279,6 +280,7 @@ func startMedia() {
 		return
 	}
 	call.up, attempts, connected = true, 0, true
+	call.upAt = time.Now()
 	log.Printf("call established, codec %s", call.codec.Name)
 }
 
@@ -530,6 +532,7 @@ func timers() {
 	}
 	checkConnection(now)
 	keepAlive(now)
+	checkLimit(now)
 	if *reg && now.After(regNext) {
 		register(*expiresSec)
 	}
@@ -538,8 +541,15 @@ func timers() {
 func main() {
 	status := 0
 	defer func() { os.Exit(status) }() // runs last, after the devices are removed
-	log.SetFlags(log.Ltime)
+	log.SetFlags(log.LstdFlags)        // date and time
 	flag.Parse()
+	if err := setupLog(*logFile); err != nil {
+		log.Fatal(err)
+	}
+	var err0 error
+	if maxDur, err0 = parseLimit(*maxDurFlag); err0 != nil {
+		log.Fatal(err0)
+	}
 	if *server == "" || *user == "" {
 		flag.Usage()
 		os.Exit(2)
