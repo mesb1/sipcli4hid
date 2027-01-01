@@ -15,7 +15,7 @@ func TestTone(t *testing.T) {
 
 func TestRTPPayload(t *testing.T) {
 	p := silence(codecs["pcma"])
-	if len(rtpPayload(p, 8)) != 160 || rtpPayload(p, 0) != nil || rtpPayload(p[:5], 8) != nil {
+	if len(rtpPayload(p, 8)) != 160 || len(silence(codecs["g729"])) != 32 || rtpPayload(p, 0) != nil || rtpPayload(p[:5], 8) != nil {
 		t.Fatal("payload")
 	}
 }

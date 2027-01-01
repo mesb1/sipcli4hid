@@ -15,8 +15,6 @@ import (
 	"sync/atomic"
 
 	"time"
-
-	"github.com/gotranspile/g722"
 )
 
 type Codec struct {
@@ -25,7 +23,7 @@ type Codec struct {
 	Rate int // audio sample rate (G722 is still 8000 in SDP)
 }
 
-var codecs = map[string]Codec{"pcmu": {"PCMU", 0, 8000}, "pcma": {"PCMA", 8, 8000}, "g722": {"G722", 9, 16000}}
+var codecs = map[string]Codec{"pcmu": {"PCMU", 0, 8000}, "pcma": {"PCMA", 8, 8000}, "g722": {"G722", 9, 16000}, "g729": {"G729", 18, 8000}}
 
 // G.711 as defined by ITU-T.
 func ulawEnc(s int16) byte {
@@ -162,7 +160,7 @@ func (m *Media) Start(c Codec, mic, speaker, radio string) error {
 }
 
 func (m *Media) send(c Codec, mic io.Reader, pace bool) {
-	enc := g722.NewEncoder(64000, 0)
+	encode := newEncoder(c)
 	raw := make([]byte, c.Rate/50*2) // 20 ms
 	pcm := make([]int16, c.Rate/50)
 	pkt := make([]byte, 12+160)
@@ -192,18 +190,7 @@ func (m *Media) send(c Codec, mic io.Reader, pace bool) {
 		for i := range pcm {
 			pcm[i] = int16(binary.LittleEndian.Uint16(raw[2*i:]))
 		}
-		switch c.PT {
-		case 9:
-			enc.Encode(pkt[12:], pcm)
-		default:
-			for i, s := range pcm {
-				if c.PT == 0 {
-					pkt[12+i] = ulawEnc(s)
-				} else {
-					pkt[12+i] = alawEnc(s)
-				}
-			}
-		}
+		size := encode(pkt[12:], pcm)
 		pkt[0], pkt[1] = 0x80, marker|c.PT
 		binary.BigEndian.PutUint16(pkt[2:], seq)
 		binary.BigEndian.PutUint32(pkt[4:], ts)
@@ -211,9 +198,9 @@ func (m *Media) send(c Codec, mic io.Reader, pace bool) {
 		m.mu.Lock()
 		dst := m.remote
 		m.mu.Unlock()
-		out := pkt
+		out := pkt[:12+size]
 		if pt := m.dtmfPT.Load(); pt != 0 {
-			out = tone.apply(pkt, m.dtmf, byte(pt), ts)
+			out = tone.apply(out, m.dtmf, byte(pt), ts)
 		}
 		m.conn.WriteToUDP(out, dst)
 		seq, ts, marker = seq+1, ts+160, 0
@@ -269,7 +256,7 @@ func rtpPayload(buf []byte, pt byte) []byte {
 
 // playout: a simple jitter buffer that starts after 3 packets.
 func (m *Media) playout(c Codec, spk io.Writer) {
-	dec := g722.NewDecoder(64000, 0)
+	decode := newDecoder(c)
 	tick := time.NewTicker(20 * time.Millisecond)
 	defer tick.Stop()
 	for {
@@ -296,22 +283,7 @@ func (m *Media) playout(c Codec, spk io.Writer) {
 			m.play = len(m.jitter) > 0
 		}
 		m.mu.Unlock()
-		pcm := make([]int16, c.Rate/50) // silence if the packet is missing
-		if p != nil {
-			if c.PT == 9 {
-				pcm = make([]int16, len(p)*2)
-				pcm = pcm[:dec.Decode(pcm, p)]
-			} else {
-				pcm = make([]int16, len(p))
-				for i, b := range p {
-					if c.PT == 0 {
-						pcm[i] = ulawDec(b)
-					} else {
-						pcm[i] = alawDec(b)
-					}
-				}
-			}
-		}
+		pcm := decode(p)
 		out := make([]byte, len(pcm)*2)
 		for i, s := range pcm {
 			binary.LittleEndian.PutUint16(out[2*i:], uint16(s))

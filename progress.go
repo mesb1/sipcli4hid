@@ -12,8 +12,6 @@ import (
 	"os/exec"
 	"strconv"
 	"time"
-
-	"github.com/gotranspile/g722"
 )
 
 var ringback = flag.Bool("ringback", false, "hear ringback, early media and busy tones on outgoing calls")
@@ -132,7 +130,7 @@ func play(m *Media, c Codec, rate int, tone *cadence, spk io.Writer, stop chan s
 // readEarly decodes incoming RTP until the socket read deadline expires.
 func readEarly(conn udpConn, c Codec, audio chan<- []byte, done chan<- struct{}) {
 	defer close(done)
-	dec := g722.NewDecoder(64000, 0)
+	decode := newDecoder(c)
 	buf := make([]byte, 2000)
 	for {
 		n, _, err := conn.ReadFromUDP(buf)
@@ -143,19 +141,7 @@ func readEarly(conn udpConn, c Codec, audio chan<- []byte, done chan<- struct{})
 		if p == nil {
 			continue
 		}
-		var pcm []int16
-		if c.PT == 9 {
-			pcm = make([]int16, len(p)*2)
-			pcm = pcm[:dec.Decode(pcm, p)]
-		} else {
-			for _, b := range p {
-				if c.PT == 0 {
-					pcm = append(pcm, ulawDec(b))
-				} else {
-					pcm = append(pcm, alawDec(b))
-				}
-			}
-		}
+		pcm := decode(p)
 		out := make([]byte, len(pcm)*2)
 		for i, s := range pcm {
 			binary.LittleEndian.PutUint16(out[2*i:], uint16(s))
@@ -188,11 +174,8 @@ func provisional(c *Call, r *Msg) {
 func silence(c Codec) []byte {
 	p := make([]byte, 12+160)
 	p[0], p[1] = 0x80, c.PT
-	fill := map[byte]byte{0: 0xFF, 8: 0xD5, 9: 0xFA}[c.PT]
-	for i := 12; i < len(p); i++ {
-		p[i] = fill
-	}
-	return p
+	n := newEncoder(c)(p[12:], make([]int16, c.Rate/50))
+	return p[:12+n]
 }
 
 // failed plays the tone for a rejected outgoing call.

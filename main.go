@@ -24,7 +24,7 @@ var (
 	port    = flag.Int("sip-port", 0, "local SIP port (0 = any)")
 	stunSrv = flag.String("stun", "", "STUN server host:port")
 	ports   = flag.String("rtp-ports", "10000-10100", "RTP port range")
-	prefs   = flag.String("codecs", "g722,pcma,pcmu", "codecs in order of priority")
+	prefs   = flag.String("codecs", "g722,pcma,pcmu", "codecs in order of priority: g722, g729, pcma, pcmu")
 	reg     = flag.Bool("register", true, "register with the server")
 	callTo  = flag.String("call", "", "call a number or sip:user@host right after start")
 	autoAns = flag.Bool("auto-answer", false, "answer incoming calls automatically")
@@ -212,6 +212,9 @@ func makeSDP(a *net.UDPAddr, list []Codec, dtmf int) string {
 	for _, c := range list {
 		pts += " " + strconv.Itoa(int(c.PT))
 		maps += fmt.Sprintf("a=rtpmap:%d %s/8000\r\n", c.PT, c.Name)
+		if c.PT == 18 {
+			maps += "a=fmtp:18 annexb=no\r\n" // no silence frames
+		}
 	}
 	if dtmf != 0 {
 		pts += " " + strconv.Itoa(dtmf)

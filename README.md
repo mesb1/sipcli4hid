@@ -161,6 +161,11 @@ PROXY_PASS='secret' ./sipcli4hid ... -proxy user@10.0.0.1:1080
 | `-max-duration` | завершить разговор через это время после ответа: `90` (секунды), `10s`, `20m`, `30h`, `1h30m`; по умолчанию без ограничения |
 | `-log-file` | дописывать сообщения программы в файл (и по-прежнему выводить на экран) |
 
+## Кодек G.729
+
+`-codecs g729,pcma` — G.729 Annex A (8 кбит/с, без Annex B) на библиотеке [selawe/g729](https://github.com/selawe/g729).
+По умолчанию не включён: порядок по умолчанию `g722,pcma,pcmu`.
+
 ## Параметры
 
 | Ключ | По умолчанию | Описание |
@@ -426,6 +431,10 @@ RTP needs `UDP ASSOCIATE` even with `-tcp`. Use `-stun` or symmetric RTP on the 
 
 `-max-duration 90|10s|20m|30h|1h30m` hangs up that long after answer (bare number = seconds).
 `-log-file path` also appends program messages to a file. Messages now carry date and time.
+
+## G.729
+
+`-codecs g729,pcma` enables G.729 Annex A (no Annex B) using [selawe/g729](https://github.com/selawe/g729). Not in the default list.
 
 ## Options
 
