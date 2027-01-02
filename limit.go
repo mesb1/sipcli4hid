@@ -53,6 +53,10 @@ func setupLog(path string) error {
 }
 
 func checkLimit(now time.Time) {
+	if answerFor > 0 && call != nil && call.auto && call.up && now.Sub(call.upAt) >= answerFor {
+		log.Printf("auto-answered call: %s passed, hanging up", answerFor)
+		hangup()
+	}
 	if maxDur > 0 && call != nil && call.up && now.Sub(call.upAt) >= maxDur {
 		log.Printf("call duration limit %s reached", maxDur)
 		hangup()

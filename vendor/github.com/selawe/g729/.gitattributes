@@ -1,0 +1,21 @@
+# Set default behavior to automatically normalize line endings to LF
+* text=auto eol=lf
+
+# Force specific text files to always use LF
+*.go text eol=lf
+*.md text eol=lf
+*.sh text eol=lf
+*.csv text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+
+# Binary files
+*.bit binary
+*.in binary
+*.out binary
+*.pcm binary
+*.raw binary
+*.wav binary
+*.m4a binary
+*.tar.gz binary

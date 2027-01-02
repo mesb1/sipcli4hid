@@ -1,0 +1,41 @@
+# Go build artifacts
+*.test
+*.out
+/coverage.out
+/bin/
+/g729rtpweb
+
+# Local agent / transfer artifacts
+/codex.tar.gz
+/third-party/*
+!/third-party/g729-compare-web/
+!/third-party/g729-compare-web/**
+
+# Local decoder-stage dumps / rejected self-oracle placeholders.
+# If an independent verifier later supplies decoder-stage expected files,
+# add them explicitly with `git add -f` after provenance review.
+/testdata/oracle/handoff/decoder_stage_expected.csv
+/testdata/oracle/handoff/decoder_stage_summary.csv
+/testdata/oracle/handoff/decoder_stage_got.csv
+/testdata/oracle/handoff/decoder_stage_got_summary.csv
+
+# Local external audio/payload samples. These may contain user or customer
+# speech and are intentionally not redistributed.
+/testdata/external/*.g729
+/testdata/external/user_quality_input.*
+/testdata/external/user_quality_audio.*
+/testdata/external/gain_probe/
+
+# Editor
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# ITU test vectors (third-party, ITU-licensed) - kept locally for
+# Phase 1g+ integration testing but not redistributed via this repo.
+/testdata/itu/
+
+# ITU specification PDF (kept locally for clean-room transcription
+# during development; not redistributed via this repo).
+/docs/superpowers/specs/itu/

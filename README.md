@@ -166,6 +166,23 @@ PROXY_PASS='secret' ./sipcli4hid ... -proxy user@10.0.0.1:1080
 `-codecs g729,pcma` — G.729 Annex A (8 кбит/с, без Annex B) на библиотеке [selawe/g729](https://github.com/selawe/g729).
 По умолчанию не включён: порядок по умолчанию `g722,pcma,pcmu`.
 
+## Входящие вызовы
+
+| Ключ | Описание |
+|---|---|
+| `-ring` | мелодия на компьютере при любом входящем |
+| `-ring-file` | своя мелодия (всё, что читает `ffmpeg`); без `-ring-for` включает звонок для всех |
+| `-ring-for` | номера со звонком: `101,102=/path/vip.mp3` или `@файл` |
+| `-ring-device` | устройство для мелодии (`pactl list short sinks`) |
+| `-on-call` | программа при входящем; аргументы: номер и имя (также `SIP_NUMBER`, `SIP_NAME`) |
+| `-on-call-for` | своя программа для номера: `101=/path/a.sh,...` или `@файл`; заменяет `-on-call` |
+| `-blacklist` | `101,+79001112233` или `@файл`: отказ (603) без мелодии и программ |
+| `-auto-answer-duration` | с `-auto-answer`: положить трубку через `30`, `10s`, `20m`, `30h` после ответа |
+
+Номера сравниваются точно (пробелы, скобки и дефисы не учитываются): `+7900…` и `8900…` — разные.
+В файле списка по одной записи в строке, комментарии начинаются с `//`.
+Программа запускается без shell. Номер и имя приходят из сети: в скрипте всегда берите их в кавычки и не передавайте в `eval`.
+
 ## Параметры
 
 | Ключ | По умолчанию | Описание |
@@ -435,6 +452,13 @@ RTP needs `UDP ASSOCIATE` even with `-tcp`. Use `-stun` or symmetric RTP on the 
 ## G.729
 
 `-codecs g729,pcma` enables G.729 Annex A (no Annex B) using [selawe/g729](https://github.com/selawe/g729). Not in the default list.
+
+## Incoming calls
+
+`-ring`, `-ring-file`, `-ring-for num[=file],...|@file`, `-ring-device`: ringtone on the computer.
+`-on-call program`, `-on-call-for num=program,...|@file`: run a program (arguments: number, name; no shell).
+`-blacklist num,...|@file`: decline with 603. `-auto-answer-duration 30|10s|20m|30h`: hang up an auto-answered call.
+Numbers are compared exactly (spaces, brackets and dashes ignored).
 
 ## Options
 

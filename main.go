@@ -35,6 +35,7 @@ var (
 )
 
 type Call struct {
+	auto                      bool      // answered by -auto-answer
 	upAt                      time.Time // when the call was established
 	id, local, remote, target string    // Call-ID, local and remote From/To, Contact
 	routes                    []string
@@ -468,13 +469,18 @@ func handle(m *Msg) {
 			reply(m, 180, "Ringing", "", "")
 		case call != nil:
 			reply(m, 486, "Busy Here", token(), "")
+		case blocked(m):
 		default:
 			tag := token()
 			call = &Call{id: m.Get("call-id"), invite: m, local: m.Get("to") + ";tag=" + tag, remote: m.Get("from"),
 				target: uri(m.Get("contact")), routes: m.H["record-route"]}
 			reply(m, 180, "Ringing", tag, "")
 			log.Printf("incoming call from %s: answer / hangup", m.Get("from"))
+			runProgram(call)
 			if *autoAns {
+				if call != nil {
+					call.auto = true
+				}
 				answer()
 			}
 		}
@@ -602,6 +608,10 @@ func main() {
 		}
 		log.Print("using SOCKS5 proxy ", socks.addr)
 	}
+	if err := setupIncoming(); err != nil {
+		log.Fatal(err)
+	}
+	defer ringStop()
 	if err := connect(); err != nil {
 		if !*reconn {
 			log.Fatal(err)
@@ -683,6 +693,7 @@ func main() {
 		}
 		hidSync()
 		gtSync()
+		ringSync()
 		select {
 		case m := <-sipIn:
 			handle(m)

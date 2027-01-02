@@ -1,0 +1,22 @@
+# github.com/gotranspile/g722 v0.0.0-20240123003956-384a1bb16a19
+## explicit; go 1.21.6
+github.com/gotranspile/g722
+# github.com/selawe/g729 v0.0.0-20260921103152-41d15f210b79
+## explicit; go 1.22
+github.com/selawe/g729
+github.com/selawe/g729/internal/bitstream
+github.com/selawe/g729/internal/decoder
+github.com/selawe/g729/internal/fcb
+github.com/selawe/g729/internal/fcbsearch
+github.com/selawe/g729/internal/fixed
+github.com/selawe/g729/internal/gain
+github.com/selawe/g729/internal/gainquant
+github.com/selawe/g729/internal/lpc
+github.com/selawe/g729/internal/lsp
+github.com/selawe/g729/internal/pcm
+github.com/selawe/g729/internal/pitch
+github.com/selawe/g729/internal/pitch/closedloop
+github.com/selawe/g729/internal/pitch/openloop
+github.com/selawe/g729/internal/postfilter
+github.com/selawe/g729/internal/synth
+github.com/selawe/g729/internal/tables
